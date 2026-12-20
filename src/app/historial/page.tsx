@@ -5,6 +5,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useRouter } from 'next/navigation';
 import { db } from '@/lib/db';
 import { verificarSesionActiva } from '@/lib/auth-guard';
+import { eliminarConteo, DIAS_HISTORIAL } from '@/lib/historial';
 import SyncIndicator from '@/components/SyncIndicator';
 
 type Filtro = 'HOY' | 'AYER' | '3DIAS' | 'TODOS';
@@ -55,6 +56,11 @@ export default function HistorialPage() {
     return conteos.filter((c) => new Date(c.fecha) >= desde);
   }, [conteos, filtro]);
 
+  async function borrar(id: string) {
+    if (!confirm('¿Eliminar este conteo? No se puede recuperar.')) return;
+    await eliminarConteo(id);
+  }
+
   const iconoSync: Record<string, string> = {
     SINCRONIZADO: '🟢',
     PENDIENTE: '🟠',
@@ -67,6 +73,10 @@ export default function HistorialPage() {
         <h1 className="text-xl font-bold text-paper">Historial</h1>
         <SyncIndicator />
       </div>
+
+      <p className="text-xs text-muted">
+        Se guardan solo los últimos {DIAS_HISTORIAL} días; los más viejos se borran solos.
+      </p>
 
       <div className="flex gap-2 overflow-x-auto pb-1">
         {(['HOY', 'AYER', '3DIAS', 'TODOS'] as Filtro[]).map((f) => (
@@ -85,25 +95,36 @@ export default function HistorialPage() {
           <p className="text-center text-muted py-10">No hay conteos en este rango.</p>
         )}
         {conteosFiltrados.map((c) => (
-          <button
+          <div
             key={c.id}
-            onClick={() => router.push(`/count/resumen/${c.id}`)}
-            className="text-left bg-surface-card rounded-xl border border-surface-border p-4 flex justify-between items-center"
+            className="bg-surface-card rounded-xl border border-surface-border flex items-stretch overflow-hidden"
           >
-            <div>
-              <p className="font-medium text-paper">
-                {new Date(c.fecha).toLocaleDateString('es-BO')}{' '}
-                <span className="text-muted font-normal">
-                  {new Date(c.fecha).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}
-                </span>
-              </p>
-              <p className="text-xs text-muted">{c.totalProductos} productos</p>
-            </div>
-            <div className="text-right">
-              <p className="font-bold text-brand">{c.totalUnidades} u.</p>
-              <p className="text-xs">{iconoSync[c.estadoSync]}</p>
-            </div>
-          </button>
+            <button
+              onClick={() => router.push(`/count/resumen/${c.id}`)}
+              className="flex-1 text-left p-4 flex justify-between items-center"
+            >
+              <div>
+                <p className="font-medium text-paper">
+                  {new Date(c.fecha).toLocaleDateString('es-BO')}{' '}
+                  <span className="text-muted font-normal">
+                    {new Date(c.fecha).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                </p>
+                <p className="text-xs text-muted">{c.totalProductos} productos</p>
+              </div>
+              <div className="text-right">
+                <p className="font-bold text-brand">{c.totalUnidades} u.</p>
+                <p className="text-xs">{iconoSync[c.estadoSync]}</p>
+              </div>
+            </button>
+            <button
+              onClick={() => borrar(c.id)}
+              aria-label="Eliminar este conteo"
+              className="px-4 border-l border-surface-border text-brand text-lg"
+            >
+              ✕
+            </button>
+          </div>
         ))}
       </div>
     </main>

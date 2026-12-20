@@ -3,6 +3,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useRouter } from 'next/navigation';
 import { db } from '@/lib/db';
+import { eliminarConteo } from '@/lib/historial';
 import SyncIndicator from '@/components/SyncIndicator';
 
 export default function ResumenConteoPage({ params }: { params: { id: string } }) {
@@ -76,6 +77,17 @@ export default function ResumenConteoPage({ params }: { params: { id: string } }
         className="py-4 rounded-2xl bg-surface-card border border-surface-border text-lg font-semibold text-paper"
       >
         Volver a contar
+      </button>
+
+      <button
+        onClick={async () => {
+          if (!confirm('¿Eliminar este conteo? No se puede recuperar.')) return;
+          await eliminarConteo(conteo.id);
+          router.push('/historial');
+        }}
+        className="py-3 text-sm text-muted underline"
+      >
+        Eliminar este conteo
       </button>
     </main>
   );

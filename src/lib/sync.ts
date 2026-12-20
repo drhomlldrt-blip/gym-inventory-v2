@@ -1,7 +1,8 @@
 import { db } from './db';
 import { firestore, firebaseConfigurado } from './firebase';
-import { doc, setDoc, deleteDoc, collection, getDocs, getDoc } from 'firebase/firestore';
+import { doc, setDoc, deleteDoc, collection, getDocs, getDoc, query, where } from 'firebase/firestore';
 import { asegurarAutenticacion } from './auth';
+import { limpiarHistorialAntiguo, fechaLimiteHistorial } from './historial';
 
 // ==========================================================
 // SINCRONIZACION — offline-first, nunca bloqueante
@@ -135,11 +136,38 @@ export async function sincronizarPendientes(
   onEstado?.('completado');
 }
 
+// Borra de la nube los conteos que ya pasaron el limite del historial.
+// Corre como maximo una vez al dia por dispositivo. Cubre conteos viejos
+// que ningun celular tenga guardado localmente. Solo lee los documentos
+// que cumplen la condicion, asi que casi no consume cuota.
+export async function limpiarNubeAntigua() {
+  if (!firebaseConfigurado || !firestore) return;
+  if (!(await hayConexionReal())) return;
+
+  try {
+    const ultima = Number(localStorage.getItem('ultimaLimpiezaNube') ?? 0);
+    if (Date.now() - ultima < 24 * 60 * 60 * 1000) return;
+
+    await asegurarAutenticacion();
+    const consulta = query(collection(firestore, 'conteos'), where('fecha', '<', fechaLimiteHistorial()));
+    const snap = await getDocs(consulta);
+    for (const d of snap.docs) {
+      await deleteDoc(d.ref);
+    }
+    localStorage.setItem('ultimaLimpiezaNube', String(Date.now()));
+  } catch (err) {
+    console.warn('No se pudo limpiar el historial antiguo en la nube:', err);
+  }
+}
+
 export async function sincronizarTodo(
   onEstado?: Parameters<typeof sincronizarPendientes>[0]
 ) {
+  // La limpieza local corre siempre, haya o no internet.
+  await limpiarHistorialAntiguo();
   await sincronizarPendientes(onEstado);
   await descargarCatalogo();
+  await limpiarNubeAntigua();
 }
 
 export function iniciarListenerSync(onEstado?: Parameters<typeof sincronizarPendientes>[0]) {
